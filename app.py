@@ -17,6 +17,8 @@ def load_data():
     df = pd.read_csv(DATA_FILE)
     if "Type (Resource, Doctor, Rehabilitation)" in df.columns:
         df = df.rename(columns={"Type (Resource, Doctor, Rehabilitation)": "Type"})
+    if "Cost (Free, Paid, Free and Paid Options)" in df.columns:
+        df = df.rename(columns={"Cost (Free, Paid, Free and Paid Options)": "Cost"})
     return df
 
 df = load_data()
@@ -26,6 +28,9 @@ df['type_list'] = df['Type'].fillna('').apply(
 )
 df['people_list'] = df['Key People'].fillna('').apply(
     lambda x: [p.strip() for p in str(x).split(',') if p.strip()]
+)
+df['cost_list'] = df['Cost'].fillna('').apply(
+    lambda x: [c.strip() for c in str(x).split(',') if c.strip()]
 )
 
 # ====================== FILTERS AT THE TOP ======================
@@ -40,8 +45,8 @@ search_term = st.text_input(
 
 st.write("")  # small spacer for breathing room
 
-# Main filter row - better proportions for alignment
-col_type, col_people, col_location = st.columns([1.35, 1.35, 2.3])
+# Main filter row - now with Cost
+col_type, col_cost, col_people, col_location = st.columns([1.2, 1.2, 1.3, 2.3])
 
 with col_type:
     all_types = sorted({t for sublist in df['type_list'] for t in sublist})
@@ -50,6 +55,15 @@ with col_type:
         options=all_types, 
         default=all_types,
         placeholder="All types"
+    )
+
+with col_cost:
+    all_costs = sorted({c for sublist in df['cost_list'] for c in sublist})
+    selected_costs = st.multiselect(
+        "Cost", 
+        options=all_costs, 
+        default=all_costs,
+        placeholder="All options"
     )
 
 with col_people:
@@ -77,7 +91,7 @@ with col_location:
             radius_miles = st.slider(
                 "Radius (miles)", 
                 min_value=10, 
-                max_value=1000,           # ← Extended to 1000
+                max_value=1000,
                 value=50, 
                 step=10
             )
@@ -98,6 +112,11 @@ if selected_types:
     type_mask = df['type_list'].apply(lambda lst: any(t in selected_types for t in lst))
 else:
     type_mask = pd.Series([True] * len(df), index=df.index)
+
+if selected_costs:
+    cost_mask = df['cost_list'].apply(lambda lst: any(c in selected_costs for c in lst))
+else:
+    cost_mask = pd.Series([True] * len(df), index=df.index)
 
 if selected_people:
     people_mask = df['people_list'].apply(lambda lst: any(p in selected_people for p in lst))
@@ -138,7 +157,7 @@ if location_enabled and loc_input:
     else:
         st.warning("Could not find that location. Try a different format.")
 
-final_mask = keyword_mask & type_mask & people_mask & location_mask
+final_mask = keyword_mask & type_mask & cost_mask & people_mask & location_mask
 filtered = df[final_mask].copy()
 
 if location_enabled and 'distance' in filtered.columns:
@@ -174,6 +193,7 @@ else:
             info_col1, info_col2 = st.columns(2)
             with info_col1:
                 st.markdown(f"**Type:** {row['Type']}")
+                st.markdown(f"**Cost:** {row['Cost']}")
                 st.markdown(f"**Key People:** {row['Key People']}")
             with info_col2:
                 st.markdown(f"**Phone:** {row['Phone']}")
@@ -183,3 +203,18 @@ else:
             st.markdown(f"**Description:** {row['Description']}")
 
             st.divider()
+
+# ====================== SUGGEST A RESOURCE (FOOTER) ======================
+st.markdown("---")
+st.subheader("Know a resource we should add?")
+
+st.write(
+    "If you know of a great vision therapy, brain rehab, or performance resource "
+    "that’s not listed here, let us know. We’ll review it and may add it to the database."
+)
+
+st.link_button(
+    "📝 Suggest a New Resource",
+    "https://tally.so/r/ZjKbKe",
+    use_container_width=True
+)
