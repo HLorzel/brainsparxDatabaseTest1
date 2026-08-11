@@ -209,8 +209,8 @@ st.markdown("---")
 st.subheader("Know a resource we should add?")
 
 st.write(
-    "If you know of a great vision therapy, brain rehab, or performance resource "
-    "that’s not listed here, let us know. We’ll review it and may add it to the database."
+    "If you know of a great resource for those recovering from a brain injury, share here! "
+    "We’ll review it and may add it to the database."
 )
 
 st.link_button(
