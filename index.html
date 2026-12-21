@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrainSparx Resource Database</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #1a1d24;
+      --card: #22262e;
+      --border: #2e333c;
+      --text: #e6e8eb;
+      --muted: #9aa0a8;
+      --accent: #f48331;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      color: var(--accent);
+    }
+    .layout {
+      display: flex;
+      height: calc(100vh - 56px);
+    }
+    .main { flex: 1; display: flex; min-width: 0; }
+    #map-container {
+      position: relative;
+      flex: 1.15;
+      height: 100%;
+      min-width: 0;
+    }
+    #map { width: 100%; height: 100%; }
+    #hamburger {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      background: var(--panel);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    #hamburger:hover { background: #252932; }
+    .filters-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 280px;
+      max-width: 85vw;
+      background: var(--panel);
+      z-index: 1001;
+      transform: translateX(-105%);
+      transition: transform 0.3s ease;
+      overflow-y: auto;
+      padding: 14px 14px 20px;
+      border-right: 1px solid var(--border);
+      box-shadow: 4px 0 16px rgba(0,0,0,0.5);
+    }
+    .filters-overlay.open { transform: translateX(0); }
+    #close-filters {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 1.4rem;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .filters-overlay h2 { margin: 0 0 14px; font-size: 1.05rem; color: var(--accent); }
+    .filter-group { margin-bottom: 14px; }
+    .filter-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"] {
+      width: 100%;
+      background: #2a2e36;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+    }
+    input[type="checkbox"] {
+      accent-color: #f48331;
+    }
+    .checkbox-list {
+      max-height: 140px;
+      overflow-y: auto;
+      background: #2a2e36;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px;
+    }
+    .checkbox-list label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text);
+      margin: 3px 0;
+      cursor: pointer;
+    }
+    .results {
+      width: 400px;
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .results-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .results-list { flex: 1; overflow-y: auto; padding: 10px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent);
+      background: #2a2e36;
+    }
+    .card h3 { margin: 0 0 4px; font-size: 1rem; }
+    .badge {
+      background: #1e3a5f;
+      color: #4da3ff;
+      font-size: 0.65rem;
+      padding: 2px 7px;
+      border-radius: 10px;
+      margin-left: 6px;
+    }
+    .meta { font-size: 0.78rem; color: var(--muted); margin: 2px 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; }
+    .tag {
+      background: #2a2e36;
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+    .desc { font-size: 0.82rem; color: #c8ccd2; margin-top: 4px; line-height: 1.3; }
+    .visit {
+      background: var(--accent);
+      color: white;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 0.75rem;
+      text-decoration: none;
+      display: inline-block;
+      margin-top: 6px;
+    }
+    .section-title { font-size: 0.85rem; color: var(--accent); margin: 10px 0 6px; font-weight: 600; }
+    @media (max-width: 900px) and (orientation: portrait) {
+      .main { flex-direction: column; }
+      #map-container { height: 48vh; flex: none; width: 100%; }
+      .results { width: 100%; flex: 1; border-left: none; border-top: 1px solid var(--border); }
+    }
+    @media (max-width: 900px) and (orientation: landscape) {
+      .results { width: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>🧠 BrainSparx Resource Database</h1></header>
+  <div class="layout">
+    <div class="main">
+      <div id="map-container">
+        <div id="map"></div>
+        <button id="hamburger" aria-label="Open filters">☰ Filters</button>
+        <div id="filters-overlay" class="filters-overlay">
+          <button id="close-filters" aria-label="Close filters">✕</button>
+          <h2>Filters</h2>
+          <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="search" placeholder="name, description...">
+          </div>
+          <div class="filter-group">
+            <label>Type</label>
+            <div class="checkbox-list" id="type-filters"></div>
+          </div>
+          <div class="filter-group">
+            <label>Cost</label>
+            <div class="checkbox-list" id="cost-filters"></div>
+          </div>
+          <div class="filter-group">
+            <label><input type="checkbox" id="include-online" checked> Include online-only</label>
+          </div>
+        </div>
+      </div>
+      <div class="results">
+        <div class="results-header" id="count">Loading...</div>
+        <div class="results-list" id="results"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const resources = [{"Name": "New Sight Vision Therapy", "Phone": "801-800-8508", "Website": "https://www.newsightvt.com/", "Address": "320 W River Park Dr., Provo, UT 84604", "Type": "Doctor, Rehabilitation", "Cost": "Paid", "Key People": "Dr. Devin Duval", "Description": "A vision clinic that offers both standard services and vision rehabilitation after a brain injury.", "latitude": 40.303873, "longitude": -111.662774, "is_online": false}, {"Name": "NCX Brain Recovery", "Phone": "801-997-9148", "Website": "https://www.ncxbrainrecovery.com/", "Address": "382 E 400 S Ste A, Springville, UT 84663", "Type": "Rehabilitation", "Cost": "Paid", "Key People": "Nate Pope, Justin Pope", "Description": "A brain rehabilitation clinic, offering a 1-week program with licensed occuptational therapists.", "latitude": 40.165245, "longitude": -111.611473, "is_online": false}, {"Name": "UPMC Sports Medicine Program", "Phone": "800-533-8762", "Website": "https://www.upmc.com/services/orthopaedics/services/sports-medicine", "Address": "200 Lothrop Street, Pittsburgh, PA 15213", "Type": "Doctor, Rehabilitation", "Cost": "Paid", "Key People": "Dr. Michael Collins", "Description": "A network that provides injury care, physical therapy, and rehab, particually for TBI and neck injuries.", "latitude": 40.44266, "longitude": -79.960296, "is_online": false}, {"Name": "Z-Health Performance Solutions", "Phone": "844-584-2822", "Website": "https://zhealtheducation.com/blog/", "Address": NaN, "Type": "Resource", "Cost": "Free and Paid Options", "Key People": "Dr. Eric Cobb", "Description": "A resource that provides several quick free videos, mostly related to brain, eyes, vesibular, and body integration.", "latitude": null, "longitude": null, "is_online": true}, {"Name": "BrainSparx", "Phone": NaN, "Website": "https://www.brainsparx.org/", "Address": NaN, "Type": "Resource", "Cost": "Free", "Key People": "Kaylee Blair, Dr. Heath Lorzel, Emily Peterson, Bethany Lewis", "Description": "A free resource that provides mentoring and connects patients with other resources.", "latitude": null, "longitude": null, "is_online": true}, {"Name": "Brain Injury Alliance of Utah", "Phone": "801-709-1420", "Website": "https://www.braininjuryutah.org/", "Address": "1338 S Foothill Dr, Salt Lake City, UT 84108", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "A collection of free resources.", "latitude": 40.747322, "longitude": -111.832183, "is_online": false}, {"Name": "Phoenix Services", "Phone": "801-825-4534", "Website": "https://www.phoenixservices.org/", "Address": "1129 State Street, Clearfield, Utah 84015", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "A collection of free resources.", "latitude": 41.097795, "longitude": -112.009518, "is_online": false}, {"Name": "Utah TBI Fund", "Phone": "385-242-5820", "Website": "https://vipp.utah.gov/traumatic-brain-injury/", "Address": "288 N 1460 W, Salt Lake City, UT 84114", "Type": "Resource", "Cost": "Free", "Key People": "Daniel Musto, Traci Barney", "Description": "Provides emergency funding for TBI assessment and therapy.", "latitude": 40.770036, "longitude": -111.933045, "is_online": false}, {"Name": "Concussion Legacy Foundation", "Phone": "857-244-0810", "Website": "https://concussionfoundation.org", "Address": "361 Newbury St, Boston, MA 02115", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "A collection of free resources.", "latitude": 42.34841, "longitude": -71.087877, "is_online": false}, {"Name": "Love Your Brain Foundation", "Phone": NaN, "Website": "https://www.loveyourbrain.com", "Address": NaN, "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "A collection for free courses with an emphasis on meditation and yoga.", "latitude": null, "longitude": null, "is_online": true}, {"Name": "BrainLine", "Phone": "703-998-2020", "Website": "https://www.brainline.org/", "Address": "3939 Campbell Ave., Arlington, VA 22206", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "Offers educational information on TBIs and PTSD.", "latitude": 38.841093, "longitude": -77.086274, "is_online": false}, {"Name": "PINK Concussions", "Phone": "203-984-0860", "Website": "https://www.pinkconcussions.com/", "Address": "14 Haviland St, Norwalk, CT 06854", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "Offers educational information on TBIs with an emphasis on female survivors.", "latitude": 41.098107, "longitude": -73.418426, "is_online": false}, {"Name": "Synapse", "Phone": NaN, "Website": "https://synapsenational.wixsite.com/synapse/join-synapse", "Address": NaN, "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "Connects TBI survivors with support groups on college campuses.", "latitude": null, "longitude": null, "is_online": true}, {"Name": "Kier Property Management", "Phone": "801-621-3390", "Website": "www.kiermanagement.com/applications", "Address": "1012 E. Chambers Street, South Ogden, UT 84403", "Type": "Resource", "Cost": "Free", "Key People": NaN, "Description": "Offers affordable housing opportunites to those with disabilities.", "latitude": 41.167396, "longitude": -111.959851, "is_online": false}, {"Name": "Re+active (Los Angelas)", "Phone": "424-225-1845", "Website": "https://www.reactivept.com/", "Address": "11500 W Olympic Blvd, Los Angeles, CA 90064", "Type": "Rehabilitation", "Cost": "Paid", "Key People": "Dr. Julie Hershberg", "Description": "Physical, occuptational, and psychological therapy with an emphasis on nuerological conditions.", "latitude": 34.036206, "longitude": -118.444088, "is_online": false}, {"Name": "Re+active (El Segundo)", "Phone": "424-488-3191", "Website": "https://www.reactivept.com/", "Address": "300 Continental Blvd, El Segundo, CA 90245", "Type": "Rehabilitation", "Cost": "Paid", "Key People": "Dr. Julie Hershberg", "Description": "Physical, occuptational, and psychological therapy with an emphasis on nuerological conditions.", "latitude": 33.920048, "longitude": -118.390007, "is_online": false}, {"Name": "The Concussion Coach", "Phone": "385-381-5405", "Website": "https://theconcussioncoach.com/", "Address": NaN, "Type": "Resource, Rehabilitation", "Cost": "Free and Paid Options", "Key People": "Bethany Lewis", "Description": "A free blog and podcast, with a paid option for personal coaching sessions.", "latitude": null, "longitude": null, "is_online": true}];
+    let mapObj = null;
+    let markerLayers = [];
+    let markersByIdx = new Map();
+    let selectedIdx = null;
+
+    // Initialize map
+    document.addEventListener('DOMContentLoaded', () => {
+      mapObj = L.map('map').setView([39.5, -98.35], 4);
+
+      // Satellite base (Esri World Imagery – free, no key)
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+        maxZoom: 19
+      }).addTo(mapObj);
+
+      // Overlay: boundaries, cities, and place names (makes it neat)
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Labels &copy; Esri',
+        maxZoom: 19,
+        opacity: 0.85
+      }).addTo(mapObj);
+
+      mapObj.on('moveend', render);
+
+      // Filters hamburger
+      document.getElementById('hamburger').addEventListener('click', () => {
+        document.getElementById('filters-overlay').classList.add('open');
+      });
+      document.getElementById('close-filters').addEventListener('click', () => {
+        document.getElementById('filters-overlay').classList.remove('open');
+      });
+      // Close filters when clicking the map
+      mapObj.on('click', () => {
+        document.getElementById('filters-overlay').classList.remove('open');
+      });
+
+      initFilters();
+      render();
+    });
+
+    function initFilters() {
+      const types = new Set();
+      const costs = new Set();
+      resources.forEach(r => {
+        (r.Type || '').split(',').forEach(t => t.trim() && types.add(t.trim()));
+        (r.Cost || '').split(',').forEach(c => c.trim() && costs.add(c.trim()));
+      });
+      const typeDiv = document.getElementById('type-filters');
+      [...types].sort().forEach(t => {
+        typeDiv.innerHTML += `<label><input type="checkbox" class="type-cb" value="${t}" checked> ${t}</label>`;
+      });
+      const costDiv = document.getElementById('cost-filters');
+      [...costs].sort().forEach(c => {
+        costDiv.innerHTML += `<label><input type="checkbox" class="cost-cb" value="${c}" checked> ${c}</label>`;
+      });
+
+      document.querySelectorAll('input').forEach(el => el.addEventListener('input', render));
+    }
+
+    function getFiltered() {
+      const search = document.getElementById('search').value.toLowerCase();
+      const selectedTypes = [...document.querySelectorAll('.type-cb:checked')].map(cb => cb.value);
+      const selectedCosts = [...document.querySelectorAll('.cost-cb:checked')].map(cb => cb.value);
+      const includeOnline = document.getElementById('include-online').checked;
+      const bounds = mapObj ? mapObj.getBounds() : null;
+
+      return resources.map((r, idx) => ({...r, _idx: idx})).filter(r => {
+        if (search && !(r.Name || '').toLowerCase().includes(search) && !(r.Description || '').toLowerCase().includes(search)) return false;
+        const types = (r.Type || '').split(',').map(t => t.trim());
+        if (!types.some(t => selectedTypes.includes(t))) return false;
+        const costs = (r.Cost || '').split(',').map(c => c.trim());
+        if (!costs.some(c => selectedCosts.includes(c))) return false;
+        if (!includeOnline && r.is_online) return false;
+        if (!r.is_online && bounds && r.latitude != null && r.longitude != null) {
+          if (!bounds.contains([r.latitude, r.longitude])) return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      const filtered = getFiltered();
+      // Clear selection if the selected resource is no longer in view/filtered
+      if (selectedIdx !== null && !filtered.some(r => r._idx === selectedIdx)) {
+        selectedIdx = null;
+      }
+
+      const physical = filtered.filter(r => !r.is_online).sort((a,b) => (a.Name || '').localeCompare(b.Name || ''));
+      const online = filtered.filter(r => r.is_online).sort((a,b) => (a.Name || '').localeCompare(b.Name || ''));
+
+      document.getElementById('count').textContent = `${filtered.length} resources`;
+
+      // Update markers
+      markerLayers.forEach(layer => mapObj.removeLayer(layer));
+      markerLayers = [];
+      markersByIdx = new Map();
+      physical.forEach(r => {
+        if (r.latitude && r.longitude) {
+          const m = L.circleMarker([r.latitude, r.longitude], {
+            radius: 7,
+            color: '#f48331',
+            fillColor: '#f48331',
+            fillOpacity: 0.85,
+            weight: 2
+          }).addTo(mapObj).bindPopup(`<b>${r.Name}</b><br>${r.Address || ''}`);
+          m._idx = r._idx;
+          m.on('click', () => {
+            selectedIdx = r._idx;
+            markersByIdx.forEach(mk => mk.setStyle({ radius: 7, weight: 2, color: '#f48331', fillColor: '#f48331' }));
+            m.setStyle({ radius: 12, weight: 3, color: '#ffb366', fillColor: '#ffb366' });
+            m.bringToFront();
+            const cardEl = document.querySelector(`.card[data-idx="${r._idx}"]`);
+            if (cardEl) {
+              document.querySelectorAll('.card.selected').forEach(c => c.classList.remove('selected'));
+              cardEl.classList.add('selected');
+              cardEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+            }
+          });
+          markerLayers.push(m);
+          markersByIdx.set(r._idx, m);
+        }
+      });
+
+      // List
+      const list = document.getElementById('results');
+      list.innerHTML = '';
+      if (physical.length) {
+        const title = document.createElement('div');
+        title.className = 'section-title';
+        title.textContent = 'In view';
+        list.appendChild(title);
+        physical.forEach(r => list.appendChild(card(r)));
+      }
+      if (online.length && document.getElementById('include-online').checked) {
+        const title = document.createElement('div');
+        title.className = 'section-title';
+        title.textContent = 'Online-only';
+        list.appendChild(title);
+        online.forEach(r => list.appendChild(card(r, true)));
+      }
+      if (!filtered.length) list.innerHTML = '<div style="padding:16px; color:var(--muted);">No matches.</div>';
+
+      // Re-apply selection highlight after rebuild
+      if (selectedIdx !== null) {
+        const marker = markersByIdx.get(selectedIdx);
+        if (marker) {
+          marker.openPopup();
+          marker.setStyle({ radius: 12, weight: 3, color: '#ffb366', fillColor: '#ffb366' });
+          marker.bringToFront();
+        }
+        const cardEl = document.querySelector(`.card[data-idx="${selectedIdx}"]`);
+        if (cardEl) cardEl.classList.add('selected');
+      }
+    }
+
+    function card(r, isOnline = false) {
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.dataset.idx = r._idx;
+      div.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        selectedIdx = r._idx;
+        document.querySelectorAll('.card.selected').forEach(c => c.classList.remove('selected'));
+        div.classList.add('selected');
+        const marker = markersByIdx.get(r._idx);
+        if (marker && !isOnline) {
+          markersByIdx.forEach(mk => mk.setStyle({ radius: 7, weight: 2, color: '#f48331', fillColor: '#f48331' }));
+          marker.openPopup();
+          marker.setStyle({ radius: 12, weight: 3, color: '#ffb366', fillColor: '#ffb366' });
+          marker.bringToFront();
+        }
+      });
+      const badge = isOnline ? '<span class="badge">Online</span>' : '';
+      const phone = r.Phone ? `<div class="meta">📞 ${r.Phone}</div>` : '';
+      const addr = r.Address ? `<div class="meta">📍 ${r.Address}</div>` : '';
+      const types = (r.Type || '').split(',').map(t => t.trim()).filter(Boolean);
+      const cost = r.Cost || '';
+      const tags = [...types, cost].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join('');
+      const visit = r.Website ? `<a class="visit" href="${r.Website}" target="_blank">Visit</a>` : '';
+      div.innerHTML = `
+        <h3>${r.Name} ${badge}</h3>
+        ${phone}
+        ${addr}
+        <div class="tags">${tags}</div>
+        <div class="desc">${r.Description || ''}</div>
+        ${visit}
+      `;
+      return div;
+    }
+  </script>
+</body>
+</html>
