@@ -48,6 +48,7 @@
       flex: 1.15;
       height: 100%;
       min-width: 0;
+      overflow: hidden;
     }
     #map { width: 100%; height: 100%; }
     #hamburger {
@@ -69,18 +70,18 @@
     .filters-overlay {
       position: absolute;
       top: 0;
-      left: 0;
+      right: 0;
       bottom: 0;
       width: 280px;
       max-width: 85vw;
       background: var(--panel);
       z-index: 1001;
-      transform: translateX(-105%);
+      transform: translateX(110%);
       transition: transform 0.3s ease;
       overflow-y: auto;
       padding: 14px 14px 20px;
-      border-right: 1px solid var(--border);
-      box-shadow: 4px 0 16px rgba(0,0,0,0.5);
+      border-left: 1px solid var(--border);
+      box-shadow: -4px 0 16px rgba(0,0,0,0.5);
     }
     .filters-overlay.open { transform: translateX(0); }
     #close-filters {
@@ -185,9 +186,34 @@
     }
     .section-title { font-size: 0.85rem; color: var(--accent); margin: 10px 0 6px; font-weight: 600; }
     @media (max-width: 900px) and (orientation: portrait) {
-      .main { flex-direction: column; }
-      #map-container { height: 48vh; flex: none; width: 100%; }
-      .results { width: 100%; flex: 1; border-left: none; border-top: 1px solid var(--border); }
+      body, html {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      .layout {
+        height: calc(100vh - 56px);
+        height: calc(100dvh - 56px);
+      }
+      .main { 
+        flex-direction: column; 
+        height: 100%;
+      }
+      #map-container { 
+        height: 45vh; 
+        flex: none; 
+        width: 100%; 
+      }
+      .results { 
+        width: 100%; 
+        flex: 1; 
+        min-height: 0;
+        border-left: none; 
+        border-top: 1px solid var(--border); 
+      }
+      .results-list {
+        -webkit-overflow-scrolling: touch;
+      }
     }
     @media (max-width: 900px) and (orientation: landscape) {
       .results { width: 300px; }
@@ -345,7 +371,7 @@
             if (cardEl) {
               document.querySelectorAll('.card.selected').forEach(c => c.classList.remove('selected'));
               cardEl.classList.add('selected');
-              cardEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+              scrollCardIntoList(cardEl);
             }
           });
           markerLayers.push(m);
@@ -383,6 +409,15 @@
         const cardEl = document.querySelector(`.card[data-idx="${selectedIdx}"]`);
         if (cardEl) cardEl.classList.add('selected');
       }
+    }
+
+    function scrollCardIntoList(cardEl) {
+      const list = document.getElementById('results');
+      if (!list || !cardEl) return;
+      const listRect = list.getBoundingClientRect();
+      const cardRect = cardEl.getBoundingClientRect();
+      const offset = cardRect.top - listRect.top - (list.clientHeight / 2) + (cardRect.height / 2);
+      list.scrollBy({ top: offset, behavior: 'smooth' });
     }
 
     function card(r, isOnline = false) {
